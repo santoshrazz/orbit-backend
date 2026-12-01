@@ -1,0 +1,89 @@
+# Validate code and real local-service contracts before publishing the Docker image.
+
+name: Docker Publish
+
+on:
+    push:
+        branches: ["main"]
+    pull_request:
+
+permissions:
+    contents: read
+
+env:
+    REGISTRY: ghcr.io
+
+jobs:
+    check:
+        runs-on: ubuntu-latest
+        services:
+            postgres:
+                image: postgres:16-alpine
+                env:
+                    POSTGRES_DB: orbithr_ci
+                    POSTGRES_USER: orbithr_ci
+                    POSTGRES_PASSWORD: ci-only-password
+                ports: ["5432:5432"]
+                options: --health-cmd "pg_isready -U orbithr_ci -d orbithr_ci" --health-interval 5s --health-timeout 5s --health-retries 10
+            redis:
+                image: redis:7-alpine
+                ports: ["6379:6379"]
+                options: --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+        env:
+            NODE_ENV: test
+            LOG_LEVEL: silent
+            DB_HOST: 127.0.0.1
+            DB_PORT: 5432
+            DB_NAME: orbithr_ci
+            DB_USERNAME: orbithr_ci_app
+            DB_PASSWORD: ci-app-only-password
+            MIGRATION_DB_USERNAME: orbithr_ci_owner
+            MIGRATION_DB_PASSWORD: ci-owner-only-password
+            DB_BOOTSTRAP_USERNAME: orbithr_ci
+            DB_BOOTSTRAP_PASSWORD: ci-only-password
+            REDIS_URL: redis://127.0.0.1:6379
+        steps:
+            - uses: actions/checkout@v4
+            - uses: pnpm/action-setup@v4
+            - uses: actions/setup-node@v4
+              with:
+                  node-version: 22.x
+                  cache: "pnpm"
+            - run: pnpm install --frozen-lockfile --ignore-scripts
+            - run: pnpm run db:provision:local
+            - run: pnpm run migrate:up
+            - run: pnpm run db:seed
+            - run: pnpm run db:isolation:check
+            - run: pnpm run verify
+
+    docker:
+        needs: check
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+            packages: write
+        steps:
+            - uses: actions/checkout@v4
+            - uses: docker/setup-buildx-action@v3
+            - uses: docker/login-action@v3
+              with:
+                  registry: ${{ env.REGISTRY }}
+                  username: ${{ github.actor }}
+                  password: ${{ secrets.GITHUB_TOKEN }}
+            - id: meta
+              uses: docker/metadata-action@v5
+              with:
+                  images: ${{ env.REGISTRY }}/${{ github.repository }}
+                  tags: |
+                      type=raw,value=latest
+                      type=sha
+            - uses: docker/build-push-action@v6
+              with:
+                  context: .
+                  file: docker/Dockerfile
+                  push: true
+                  tags: ${{ steps.meta.outputs.tags }}
+                  labels: ${{ steps.meta.outputs.labels }}
+                  cache-from: type=gha
+                  cache-to: type=gha,mode=max

@@ -1,0 +1,1 @@
+export { tenantRoute } from "./tenant";

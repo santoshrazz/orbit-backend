@@ -1,0 +1,140 @@
+openapi: 3.1.0
+info:
+  title: OrbitHR API
+  version: 0.1.0
+  description: Initial public metadata and health contracts. Tenant data and authentication endpoints are not implemented yet.
+servers:
+  - url: http://localhost:3000
+paths:
+  /v1/tenant/context:
+    get:
+      operationId: getTenantContext
+      summary: Get the authenticated actor's verified tenant context
+      description: Requires an expiring tenant-scoped token and an active matching membership. The tenant application host or allowlisted Origin identifies the slug. This endpoint does not issue tokens or grant permissions; authentication issuance is Phase 3.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: header
+          name: X-Tenant-Slug
+          required: false
+          description: Development only, when ALLOW_DEV_TENANT_HEADER=true; never bypasses token or membership checks.
+          schema: { type: string }
+      responses:
+        '200':
+          description: Transaction-scoped tenant context
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tenantId, slug, actorId, roles, modules]
+                properties:
+                  tenantId: { type: string, format: uuid }
+                  slug: { type: string }
+                  actorId: { type: string, format: uuid }
+                  roles:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        key: { type: string }
+                        name: { type: string }
+                  modules:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        key: { type: string }
+                        label: { type: string }
+        '401':
+          description: Missing or invalid authentication
+        '403':
+          description: Invalid tenant context, inactive membership, suspended/expired tenant or mismatched token scope
+        '429':
+          description: API rate limit exceeded
+  /v1/catalog:
+    get:
+      operationId: getProductCatalog
+      summary: Get public module and panel metadata
+      description: Contains no tenant records or permission grants. Panel metadata cannot authorize access.
+      responses:
+        '200':
+          description: Product catalog
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Catalog'
+        '429':
+          description: API rate limit exceeded
+  /health:
+    get:
+      operationId: getHealth
+      summary: Check process liveness
+      responses:
+        '200':
+          description: API process is running
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, uptime, timestamp]
+                properties:
+                  status: { type: string, const: ok }
+                  uptime: { type: number, minimum: 0 }
+                  timestamp: { type: string, format: date-time }
+  /ready:
+    get:
+      operationId: getReadiness
+      summary: Check PostgreSQL and configured Redis connectivity
+      responses:
+        '200':
+          description: Dependencies are reachable
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, const: ready }
+        '503':
+          description: A dependency is unavailable
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Catalog:
+      type: object
+      required: [contractVersion, product, modules, panels]
+      additionalProperties: false
+      properties:
+        contractVersion: { type: integer, const: 1 }
+        product:
+          type: object
+          required: [name, currency, moneyUnit, timestampStorage]
+          properties:
+            name: { type: string, const: OrbitHR }
+            currency: { type: string, const: INR }
+            moneyUnit: { type: string, const: paise }
+            timestampStorage: { type: string, const: UTC }
+        modules:
+          type: array
+          items:
+            type: object
+            required: [key, label, mvp]
+            properties:
+              key:
+                type: string
+                enum: [employees, attendance, leave, payroll, salary, payslips, compliance, onboarding, reports]
+              label: { type: string }
+              mvp: { type: boolean }
+        panels:
+          type: array
+          items:
+            type: object
+            required: [key, label, scope]
+            properties:
+              key: { type: string, enum: [super_admin, admin, hr, employee] }
+              label: { type: string }
+              scope: { type: string, enum: [platform, tenant] }

@@ -1,0 +1,31 @@
+services:
+    postgres:
+        image: postgres:16-alpine
+        restart: unless-stopped
+        environment:
+            POSTGRES_DB: ${DB_NAME:-orbithr_dev}
+            POSTGRES_USER: ${DB_BOOTSTRAP_USERNAME:-orbithr_bootstrap}
+            POSTGRES_PASSWORD: ${DB_BOOTSTRAP_PASSWORD:?Set DB_BOOTSTRAP_PASSWORD for local PostgreSQL provisioning}
+        ports:
+            - "127.0.0.1:${DB_PORT:-5432}:5432"
+        volumes:
+            - orbithr_postgres_data:/var/lib/postgresql/data
+        healthcheck:
+            test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+            interval: 5s
+            timeout: 5s
+            retries: 10
+
+    redis:
+        image: redis:7-alpine
+        restart: unless-stopped
+        ports:
+            - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+        healthcheck:
+            test: ["CMD", "redis-cli", "ping"]
+            interval: 5s
+            timeout: 3s
+            retries: 10
+
+volumes:
+    orbithr_postgres_data:
