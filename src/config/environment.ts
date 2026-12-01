@@ -25,7 +25,9 @@ const schema = Joi.object({
 		then: Joi.string().min(32).required(),
 		otherwise: Joi.string().min(32).empty(""),
 	}),
-	TENANT_BASE_DOMAIN: Joi.string().hostname().default("localhost"),
+	AUTH_ENCRYPTION_KEY: Joi.string().pattern(/^[a-fA-F0-9]{64}$/).empty(""),
+	AUTH_APP_URL: Joi.string().uri({ scheme: ["http", "https"] }).default("http://localhost:5173"),
+	TENANT_BASE_DOMAIN: Joi.string().trim().lowercase().hostname().default("localhost"),
 	ALLOW_DEV_TENANT_HEADER: Joi.string().valid("true", "false").default("false"),
 	RESEND_API_KEY: Joi.string().trim().empty(""),
 	RESEND_FROM_EMAIL: Joi.string().trim().email({ tlds: { allow: false } }).empty(""),
@@ -50,6 +52,13 @@ export const parseEnvironment = (env: NodeJS.ProcessEnv): NodeJS.ProcessEnv => p
 
 export const validateEnvironment = (): void => {
 	Object.assign(process.env, parseEnvironment(process.env));
+	if (!process.env.JWT_SECRET || !process.env.AUTH_ENCRYPTION_KEY) throw new Error("JWT_SECRET and AUTH_ENCRYPTION_KEY are required for authentication. See .env.example.");
+	const application = new URL(process.env.AUTH_APP_URL!);
+	if (application.username || application.password || application.search || application.hash || application.pathname !== "/"
+		|| (application.hostname !== process.env.TENANT_BASE_DOMAIN && application.hostname !== `app.${process.env.TENANT_BASE_DOMAIN}`)
+		|| (process.env.NODE_ENV === "production" && application.protocol !== "https:")) {
+		throw new Error("AUTH_APP_URL must be a root application origin on TENANT_BASE_DOMAIN (or app.<base>), using HTTPS in production.");
+	}
 	if (process.env.NODE_ENV === "production" && (process.env.MIGRATION_DB_PASSWORD || process.env.DB_BOOTSTRAP_PASSWORD)) {
 		throw new Error("Do not supply migration or bootstrap credentials to the production API process.");
 	}

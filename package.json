@@ -27,7 +27,8 @@
 		"migrate:down": "ts-node src/scripts/run-migration.ts down",
 		"migrate:status": "ts-node src/scripts/run-migration.ts status",
 		"migrate:reset": "ts-node src/scripts/run-migration.ts reset",
-		"migrate:create": "ts-node src/scripts/new-migration.ts"
+		"migrate:create": "ts-node src/scripts/new-migration.ts",
+		"auth:create-user": "ts-node src/scripts/create-auth-user.ts"
 	},
 	"keywords": [],
 	"author": "",
@@ -61,6 +62,7 @@
 	},
 	"dependencies": {
 		"@aws-sdk/client-s3": "^3.1152.0",
+		"argon2": "^0.45.2",
 		"axios": "^1.20.0",
 		"camelize": "^1.0.1",
 		"dotenv": "^18.0.8",

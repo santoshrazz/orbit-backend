@@ -72,10 +72,10 @@ const closeRedis = async () => {
  * REDIS_URL is set and reachable, otherwise express-rate-limit's built-in
  * in-memory store. Logs which one ends up in use.
  */
-let storePromise: Promise<Store | undefined> | undefined;
+let clientPromise: Promise<Redis | undefined> | undefined;
 
-const resolveStore = (): Promise<Store | undefined> => {
-	storePromise ??= (async () => {
+const resolveStore = async (prefix: string): Promise<Store | undefined> => {
+	clientPromise ??= (async () => {
 		const redisUrl = process.env.REDIS_URL;
 		if (!redisUrl) {
 			(isProduction() ? logger.warn : logger.info).call(
@@ -89,12 +89,7 @@ const resolveStore = (): Promise<Store | undefined> => {
 			const client = await connectRedis(redisUrl);
 			redisClient = client;
 			logger.info("Rate limiter using redis");
-			return new RedisStore({
-				sendCommand: (...args: string[]) => {
-					const [command, ...rest] = args;
-					return client.call(command, ...rest) as Promise<never>;
-				},
-			});
+			return client;
 		} catch (error) {
 			(isProduction() ? logger.error : logger.warn).call(
 				logger,
@@ -104,7 +99,10 @@ const resolveStore = (): Promise<Store | undefined> => {
 			return undefined;
 		}
 	})();
-	return storePromise;
+	const client = await clientPromise;
+	return client ? new RedisStore({ prefix, sendCommand: (...args: string[]) => {
+		const [command, ...rest] = args; return client.call(command,...rest) as Promise<never>;
+	} }) : undefined;
 };
 
 const rateLimitExceeded = (req: Request, res: Response, next: NextFunction) => {
@@ -114,13 +112,13 @@ const rateLimitExceeded = (req: Request, res: Response, next: NextFunction) => {
 // Builds a rate limiter whose store isn't known until `resolveStore()`
 // settles; every request awaits that resolution once, then reuses the same
 // (memoized) express-rate-limit instance from then on.
-const buildLimiter = (options: Partial<Options>) => {
+const buildLimiter = (prefix: string, options: Partial<Options>) => {
 	let limiter: ReturnType<typeof rateLimit> | undefined;
 	let building: Promise<unknown> | undefined;
 
 	return async (req: Request, res: Response, next: NextFunction) => {
 		if (!limiter) {
-			building ??= resolveStore().then(store => {
+			building ??= resolveStore(prefix).then(store => {
 				limiter = rateLimit({ ...options, store });
 			});
 			await building;
@@ -136,14 +134,14 @@ const sharedOptions: Partial<Options> = {
 };
 
 // Brute-force protection for login/register/etc. — tighten or loosen per route.
-const authLimiter = buildLimiter({
+const authLimiter = buildLimiter("orbithr:auth:", {
 	...sharedOptions,
 	windowMs: 15 * 60 * 1000, // 15 minutes
-	limit: 5,
+	limit: 30,
 });
 
 // General API traffic.
-const apiLimiter = buildLimiter({
+const apiLimiter = buildLimiter("orbithr:api:", {
 	...sharedOptions,
 	windowMs: 15 * 60 * 1000, // 15 minutes
 	limit: 100,

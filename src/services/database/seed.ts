@@ -32,7 +32,7 @@ export class DatabaseSeed {
 					);
 				}
 			}
-			for (const [key, value] of [["minimum_password_length", "10"], ["session_timeout_minutes", "30"], ["maintenance_mode", "false"]]) {
+			for (const [key, value] of [["minimum_password_length", "12"], ["session_timeout_minutes", "30"], ["maintenance_mode", "false"]]) {
 				await database.query("INSERT INTO orbithr.system_settings(key, value) VALUES ($key, $value::jsonb) ON CONFLICT(key) DO NOTHING", { bind: { key, value }, transaction });
 			}
 			if (includeDemo) await this.seedDemo(transaction);

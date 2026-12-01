@@ -118,3 +118,11 @@ Rollback commands require `ALLOW_DESTRUCTIVE_MIGRATIONS=true` as an explicit ope
 User-owned acceptance includes provisioning against the intended database, migration compatibility, repeated seeding, connection reuse/rollback, active/suspended tenant behavior, cross-tenant reads/writes (including queries missing a tenant filter), schema guard/CI, and a backup/restore rehearsal. No cases were written or executed by the agent.
 
 Phase 3 adds actual login, credential lookup/verification, invitations, session refresh/revocation and baseline role enforcement. Platform provisioning and unrestricted owner functions are not exposed as public endpoints in this phase.
+
+## Phase 3 authentication extension
+
+Migration `0004-authentication` adds owner-only, FORCE-RLS session/token/history/audit storage and a fixed-operation SECURITY DEFINER authentication boundary for the restricted runtime. Direct runtime grants remain absent for these tables and credential columns. They are scoped platform data, explicitly classified in the isolation guard. Authentication functions enforce their own identity/session/panel rules; tenant business data continues through the existing transaction context and RLS policies. See [authentication and sessions](authentication-and-sessions.md).
+
+## Phase 5 platform administration
+
+Migrations `0005`/`0006` add a fixed-operation, session/MFA-authorized platform boundary and owner-only auth policy wrapper without widening runtime table privileges or bypassing tenant RLS for business endpoints. Provisioning/audit/default data are transactional; email delivery runs afterwards. Existing tenant metadata reads use versioned plan caching and fresh tenant enablement. See [super-admin.md](super-admin.md).

@@ -1,0 +1,18 @@
+import type { Request } from "express";
+import { Platform } from "../../../services/platform";
+const service=new Platform();
+export const getOverview=(req:Request) => service.execute("overview",{},req.user!);
+export const getOrganizations=(req:Request) => service.execute("organizations",req.query,req.user!);
+export const createOrganization=(req:Request) => service.execute("organization_create",req.body,req.user!);
+export const updateOrganization=(req:Request) => service.execute("organization_update",{ ...req.body,id:req.params.id },req.user!);
+export const setOrganizationStatus=(req:Request) => service.execute("organization_status",{ ...req.body,id:req.params.id },req.user!);
+export const getUsers=(req:Request) => service.execute("users",req.query,req.user!);
+export const invitePlatformUser=(req:Request) => service.execute("user_invite",req.body,req.user!);
+export const setUserStatus=(req:Request) => service.execute("user_status",{ ...req.body,id:req.params.id },req.user!);
+export const getPlans=(req:Request) => service.execute("plans",req.query,req.user!);
+export const createPlan=(req:Request) => service.execute("plan_save",req.body,req.user!);
+export const updatePlan=(req:Request) => service.execute("plan_save",{ ...req.body,id:req.params.id },req.user!);
+export const setPlanModule=(req:Request) => service.execute("plan_module",{ ...req.body,id:req.params.id },req.user!);
+export const getAudit=(req:Request) => service.execute("audit",req.query,req.user!);
+export const getSettings=(req:Request) => service.execute("settings",{},req.user!);
+export const saveSettings=(req:Request) => service.execute("settings_save",req.body,req.user!);

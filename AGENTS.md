@@ -25,3 +25,9 @@ Use Resend for transactional email. Keep its credentials in backend environment 
 Implement requested features. Do not write test cases or run tests, lint, builds, type checks, browser checks, or other verification unless the user explicitly requests them. The user handles verification. Read the files needed for implementation and report changes and known unfinished work without claiming unperformed checks.
 
 These user-defined rules take precedence over conflicting requirements in plans, workflow documents, or other agent guidance.
+
+## Authentication boundary
+
+Auth features use `src/services/auth/` and the fixed-operation `orbithr.auth_command` database function. Never expose an operation passthrough, grant direct runtime access to auth tables/password columns, or import migration credentials into the API. Keep JWTs scoped to active sessions and assigned panels; tenant business endpoints still require the existing transaction/RLS context. See `docs/authentication-and-sessions.md`.
+
+Platform administration uses `src/services/platform/` and the fixed-operation `orbithr.platform_command` boundary with database-enforced active Super Admin session/MFA checks. Never expose operation passthroughs or grant general platform RLS bypasses. Provisioning is atomic and email follows commit; settings must remain enforced by the auth wrapper. See `docs/super-admin.md`.

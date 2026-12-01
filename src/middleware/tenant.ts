@@ -14,7 +14,7 @@ declare global {
 const reserved = new Set(["app", "admin", "api", "www", "auth", "mail", "support"]);
 const validSlug = (slug: string) => /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/.test(slug) && !reserved.has(slug);
 
-const resolveSlug = (req: Request): string => {
+export const resolveSlug = (req: Request, required = true): string | null => {
 	const base = (process.env.TENANT_BASE_DOMAIN || "localhost").toLowerCase();
 	const hosts = [req.hostname.toLowerCase()];
 	const origin = req.get("origin");
@@ -35,6 +35,7 @@ const resolveSlug = (req: Request): string => {
 		? req.get("x-tenant-slug")?.toLowerCase() : undefined;
 	if (developmentSlug && slugs[0] && developmentSlug !== slugs[0]) throw new AppError(statusCodes.FORBIDDEN, "Conflicting tenant context.");
 	const slug = slugs[0] || developmentSlug;
+	if (!slug && !required) return null;
 	if (!slug || !validSlug(slug)) throw new AppError(statusCodes.FORBIDDEN, "A tenant application address is required.");
 	return slug;
 };
@@ -45,7 +46,7 @@ export const requireTenant = async (req: Request, _res: Response, next: NextFunc
 		if (!req.user || req.user.scope !== "tenant" || typeof req.user.tenantId !== "string" || typeof req.user.exp !== "number") {
 			throw new AppError(statusCodes.FORBIDDEN, "An expiring tenant-scoped access token is required.");
 		}
-		req.tenant = await new Tenant().resolveForActor(req.user.id, resolveSlug(req), req.user.tenantId);
+		req.tenant = await new Tenant().resolveForActor(req.user.id, resolveSlug(req)!, req.user.tenantId);
 		next();
 	} catch (error) { next(error); }
 };

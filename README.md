@@ -202,3 +202,11 @@ The project follows a layered architecture:
 ## License
 
 ISC
+
+## Phase 3 authentication
+
+See [authentication and session setup](docs/authentication-and-sessions.md) for required keys, migration `0004-authentication`, hidden-password initial account provisioning, login/MFA, Resend invitations/recovery, and session controls. Implementation is delivered; user acceptance and staging deployment remain pending.
+
+## Phase 5 Super Admin
+
+Platform overview, transactional organization setup/lifecycle, user invitations/access, plans/modules, audit and enforced security settings are implemented. Apply migrations `0005` and `0006` before use. See [Super Admin setup and handoff](docs/super-admin.md); verification and live delivery remain user-owned.

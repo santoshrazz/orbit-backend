@@ -43,8 +43,7 @@ app.use(helmet())
 app.get("/health", (req, res, next) => dispatcher(req, res, next, healthCheck));
 app.get("/ready", (req, res, next) => dispatcher(req, res, next, readinessCheck));
 
-// authLimiter is exported for use on auth-type routes (login/register/etc.)
-// once one exists — nothing in this template needs it yet.
+// Authentication routes apply their own additional credential-attempt limiter.
 app.use("/v1", apiLimiter, v1);
 
 // Not wrapped in the /v1 router or `dispatcher` — it streams the file body

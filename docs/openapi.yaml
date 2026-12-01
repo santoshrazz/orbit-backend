@@ -2,15 +2,2009 @@ openapi: 3.1.0
 info:
   title: OrbitHR API
   version: 0.1.0
-  description: Initial public metadata and health contracts. Tenant data and authentication endpoints are not implemented yet.
+  description: Public catalog, health, tenant context and authentication/session contracts. Tenant business modules ship in later phases.
 servers:
   - url: http://localhost:3000
 paths:
+  /v1/platform/overview:
+    "get":
+      "operationId": "getPlatformOverview"
+      "summary": "Read real platform counts and overview summaries"
+      "security":
+        -
+          "bearerAuth": []
+      "description": "Requires an active platform-scoped Super Admin session with enrolled TOTP. The database repeats authorization and audits successful operations. Tenant sessions and impersonation are not allowed."
+      "responses":
+        "200":
+          "description": "Successful operation"
+          "content":
+            "application/json":
+              "schema":
+                "type": "object"
+                "properties":
+                  "organizations":
+                    "type": "integer"
+                    "minimum": 0
+                  "activeOrganizations":
+                    "type": "integer"
+                    "minimum": 0
+                  "employees":
+                    "type": "integer"
+                    "minimum": 0
+                  "users":
+                    "type": "integer"
+                    "minimum": 0
+                  "pendingInvitations":
+                    "type": "integer"
+                    "minimum": 0
+                  "organizationsByPlan":
+                    "type": "array"
+                    "items":
+                      "type": "object"
+                      "properties":
+                        "id":
+                          "type": "string"
+                          "format": "uuid"
+                        "name":
+                          "type": "string"
+                        "organizations":
+                          "type": "integer"
+                          "minimum": 0
+                      "additionalProperties": false
+                  "recentActivity":
+                    "type": "array"
+                    "items":
+                      "type": "object"
+                      "properties":
+                        "id":
+                          "type": "string"
+                          "format": "uuid"
+                        "action":
+                          "type": "string"
+                        "actorName":
+                          "type": "string"
+                        "createdAt":
+                          "type": "string"
+                          "format": "date-time"
+                      "additionalProperties": false
+                "additionalProperties": false
+        "400":
+          "description": "Invalid fields/filters or unavailable foreign resource"
+        "401":
+          "description": "Missing, revoked, idle or expired session"
+        "403":
+          "description": "Not an authorized platform Super Admin"
+        "404":
+          "description": "Target not found"
+        "409":
+          "description": "Duplicate slug/key, stale plan version, invalid invitation state or unsafe access change"
+        "429":
+          "description": "Rate limit exceeded"
+        "503":
+          "description": "Storage temporarily unavailable"
+  /v1/platform/organizations:
+    "get":
+      "operationId": "getPlatformOrganizations"
+      "summary": "List/search/filter organizations"
+      "security":
+        -
+          "bearerAuth": []
+      "description": "Requires an active platform-scoped Super Admin session with enrolled TOTP. The database repeats authorization and audits successful operations. Tenant sessions and impersonation are not allowed."
+      "responses":
+        "200":
+          "description": "Successful operation"
+          "content":
+            "application/json":
+              "schema":
+                "type": "object"
+                "properties":
+                  "items":
+                    "type": "array"
+                    "items":
+                      "$ref": "#/components/schemas/PlatformOrganization"
+                  "total":
+                    "type": "integer"
+                    "minimum": 0
+                  "page":
+                    "type": "integer"
+                    "minimum": 1
+                  "pageSize":
+                    "type": "integer"
+                    "minimum": 1
+                    "maximum": 100
+                "required":
+                  - "items"
+                  - "total"
+                  - "page"
+                  - "pageSize"
+                "additionalProperties": false
+        "400":
+          "description": "Invalid fields/filters or unavailable foreign resource"
+        "401":
+          "description": "Missing, revoked, idle or expired session"
+        "403":
+          "description": "Not an authorized platform Super Admin"
+        "404":
+          "description": "Target not found"
+        "409":
+          "description": "Duplicate slug/key, stale plan version, invalid invitation state or unsafe access change"
+        "429":
+          "description": "Rate limit exceeded"
+        "503":
+          "description": "Storage temporarily unavailable"
+      "parameters":
+        -
+          "in": "query"
+          "name": "page"
+          "schema":
+            "type": "integer"
+            "minimum": 1
+            "maximum": 100000
+            "default": 1
+        -
+          "in": "query"
+          "name": "pageSize"
+          "schema":
+            "type": "integer"
+            "minimum": 1
+            "maximum": 100
+            "default": 20
+        -
+          "in": "query"
+          "name": "search"
+          "schema":
+            "type": "string"
+            "maxLength": 120
+        -
+          "in": "query"
+          "name": "status"
+          "schema":
+            "type": "string"
+            "enum":
+              - "trial"
+              - "active"
+              - "suspended"
+        -
+          "in": "query"
+          "name": "planId"
+          "schema":
+            "type": "string"
+            "format": "uuid"
+    "post":
+      "operationId": "postPlatformOrganizations"
+      "summary": "Provision a trial organization and first Admin invitation"
+      "security":
+        -
+          "bearerAuth": []
+      "description": "Atomic transaction creates the tenant, baseline roles/permissions, departments, head-office location, module settings, membership and hashed invitation. Resend runs after commit. Reuse the same requestId and validated payload on retry; changed details with an existing key return 409. Reserved slugs are rejected. Email failure returns 200 with emailDelivery=failed and a resend instruction."
+      "responses":
+        "200":
+          "description": "Successful operation"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/PlatformWriteResult"
+        "400":
+          "description": "Invalid fields/filters or unavailable foreign resource"
+        "401":
+          "description": "Missing, revoked, idle or expired session"
+        "403":
+          "description": "Not an authorized platform Super Admin"
+        "404":
+          "description": "Target not found"
+        "409":
+          "description": "Duplicate slug/key, stale plan version, invalid invitation state or unsafe access change"
+        "429":
+          "description": "Rate limit exceeded"
+        "503":
+          "description": "Storage temporarily unavailable"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "type": "object"
+              "properties":
+                "requestId":
+                  "type": "string"
+                  "format": "uuid"
+                "name":
+                  "type": "string"
+                  "minLength": 1
+                  "maxLength": 120
+                "slug":
+                  "type": "string"
+                  "pattern": "^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$"
+                "city":
+                  "type": "string"
+                "planId":
+                  "type": "string"
+                  "format": "uuid"
+                "timezone":
+                  "type": "string"
+                  "default": "Asia/Kolkata"
+                "trialDays":
+                  "type": "integer"
+                  "minimum": 1
+                  "maximum": 90
+                  "default": 14
+                "adminName":
+                  "type": "string"
+                "adminEmail":
+                  "type": "string"
+                  "format": "email"
+                "departments":
+                  "type": "array"
+                  "minItems": 1
+                  "maxItems": 20
+                  "uniqueItems": true
+                  "items":
+                    "type": "string"
+              "required":
+                - "requestId"
+                - "name"
+                - "slug"
+                - "city"
+                - "planId"
+                - "adminName"
+                - "adminEmail"
+              "additionalProperties": false
+      "parameters":
+        -
+          "in": "header"
+          "name": "X-OrbitHR-Request"
+          "required": true
+          "schema":
+            "type": "string"
+            "const": "1"
+  /v1/platform/organizations/{id}:
+    "put":
+      "operationId": "putPlatformOrganizationsId"
+      "summary": "Edit organization profile/plan/trial end"
+      "security":
+        -
+          "bearerAuth": []
+      "description": "Workspace slugs are immutable. Choose an active plan. Omitting trialEndsAt retains its current value. Changing plans does not turn on new tenant module switches automatically."
+      "responses":
+        "200":
+          "description": "Successful operation"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/PlatformWriteResult"
+        "400":
+          "description": "Invalid fields/filters or unavailable foreign resource"
+        "401":
+          "description": "Missing, revoked, idle or expired session"
+        "403":
+          "description": "Not an authorized platform Super Admin"
+        "404":
+          "description": "Target not found"
+        "409":
+          "description": "Duplicate slug/key, stale plan version, invalid invitation state or unsafe access change"
+        "429":
+          "description": "Rate limit exceeded"
+        "503":
+          "description": "Storage temporarily unavailable"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "type": "object"
+              "properties":
+                "name":
+                  "type": "string"
+                "city":
+                  "type": "string"
+                "planId":
+                  "type": "string"
+                  "format": "uuid"
+                "timezone":
+                  "type": "string"
+                "trialEndsAt":
+                  "type": "string"
+                  "format": "date-time"
+              "required":
+                - "name"
+                - "city"
+                - "planId"
+                - "timezone"
+              "additionalProperties": false
+      "parameters":
+        -
+          "in": "path"
+          "name": "id"
+          "required": true
+          "schema":
+            "type": "string"
+            "format": "uuid"
+        -
+          "in": "header"
+          "name": "X-OrbitHR-Request"
+          "required": true
+          "schema":
+            "type": "string"
+            "const": "1"
+  /v1/platform/organizations/{id}/status:
+    "post":
+      "operationId": "postPlatformOrganizationsIdStatus"
+      "summary": "Suspend, activate or return an organization to trial"
+      "security":
+        -
+          "bearerAuth": []
+      "description": "Suspension revokes tenant sessions and outstanding login challenges; active membership checks also prevent sign-in. Restoration does not revive sessions. Restoring a trial requires a future trial end date."
+      "responses":
+        "200":
+          "description": "Successful operation"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/PlatformWriteResult"
+        "400":
+          "description": "Invalid fields/filters or unavailable foreign resource"
+        "401":
+          "description": "Missing, revoked, idle or expired session"
+        "403":
+          "description": "Not an authorized platform Super Admin"
+        "404":
+          "description": "Target not found"
+        "409":
+          "description": "Duplicate slug/key, stale plan version, invalid invitation state or unsafe access change"
+        "429":
+          "description": "Rate limit exceeded"
+        "503":
+          "description": "Storage temporarily unavailable"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "type": "object"
+              "properties":
+                "status":
+                  "type": "string"
+                  "enum":
+                    - "trial"
+                    - "active"
+                    - "suspended"
+              "required":
+                - "status"
+              "additionalProperties": false
+      "parameters":
+        -
+          "in": "path"
+          "name": "id"
+          "required": true
+          "schema":
+            "type": "string"
+            "format": "uuid"
+        -
+          "in": "header"
+          "name": "X-OrbitHR-Request"
+          "required": true
+          "schema":
+            "type": "string"
+            "const": "1"
+  /v1/platform/users:
+    "get":
+      "operationId": "getPlatformUsers"
+      "summary": "List/search/filter global human identities"
+      "security":
+        -
+          "bearerAuth": []
+      "description": "Requires an active platform-scoped Super Admin session with enrolled TOTP. The database repeats authorization and audits successful operations. Tenant sessions and impersonation are not allowed."
+      "responses":
+        "200":
+          "description": "Successful operation"
+          "content":
+            "application/json":
+              "schema":
+                "type": "object"
+                "properties":
+                  "items":
+                    "type": "array"
+                    "items":
+                      "$ref": "#/components/schemas/PlatformUser"
+                  "total":
+                    "type": "integer"
+                    "minimum": 0
+                  "page":
+                    "type": "integer"
+                    "minimum": 1
+                  "pageSize":
+                    "type": "integer"
+                    "minimum": 1
+                    "maximum": 100
+                "required":
+                  - "items"
+                  - "total"
+                  - "page"
+                  - "pageSize"
+                "additionalProperties": false
+        "400":
+          "description": "Invalid fields/filters or unavailable foreign resource"
+        "401":
+          "description": "Missing, revoked, idle or expired session"
+        "403":
+          "description": "Not an authorized platform Super Admin"
+        "404":
+          "description": "Target not found"
+        "409":
+          "description": "Duplicate slug/key, stale plan version, invalid invitation state or unsafe access change"
+        "429":
+          "description": "Rate limit exceeded"
+        "503":
+          "description": "Storage temporarily unavailable"
+      "parameters":
+        -
+          "in": "query"
+          "name": "page"
+          "schema":
+            "type": "integer"
+            "minimum": 1
+            "maximum": 100000
+            "default": 1
+        -
+          "in": "query"
+          "name": "pageSize"
+          "schema":
+            "type": "integer"
+            "minimum": 1
+            "maximum": 100
+            "default": 20
+        -
+          "in": "query"
+          "name": "search"
+          "schema":
+            "type": "string"
+            "maxLength": 120
+        -
+          "in": "query"
+          "name": "status"
+          "schema":
+            "type": "string"
+            "enum":
+              - "invited"
+              - "active"
+              - "disabled"
+        -
+          "in": "query"
+          "name": "role"
+          "schema":
+            "type": "string"
+            "enum":
+              - "super_admin"
+              - "admin"
+              - "hr"
+              - "employee"
+        -
+          "in": "query"
+          "name": "tenantId"
+          "schema":
+            "type": "string"
+            "format": "uuid"
+  /v1/platform/users/invitations:
+    "post":
+      "operationId": "postPlatformUsersInvitations"
+      "summary": "Invite/resend a platform or organization user"
+      "security":
+        -
+          "bearerAuth": []
+      "description": "Super Admin invitation omits tenantId; other roles require an active existing organization. New platform roles are granted only after invitation acceptance. Existing identities prove their password/TOTP before acceptance; global passwords are preserved. Unexpired and expired unused invitations can be resent. Delivery failure is returned as a committed result. Active/disabled memberships are not changed through invitation."
+      "responses":
+        "200":
+          "description": "Successful operation"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/PlatformWriteResult"
+        "400":
+          "description": "Invalid fields/filters or unavailable foreign resource"
+        "401":
+          "description": "Missing, revoked, idle or expired session"
+        "403":
+          "description": "Not an authorized platform Super Admin"
+        "404":
+          "description": "Target not found"
+        "409":
+          "description": "Duplicate slug/key, stale plan version, invalid invitation state or unsafe access change"
+        "429":
+          "description": "Rate limit exceeded"
+        "503":
+          "description": "Storage temporarily unavailable"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "type": "object"
+              "properties":
+                "name":
+                  "type": "string"
+                "email":
+                  "type": "string"
+                  "format": "email"
+                "role":
+                  "type": "string"
+                  "enum":
+                    - "super_admin"
+                    - "admin"
+                    - "hr"
+                    - "employee"
+                "tenantId":
+                  "type": "string"
+                  "format": "uuid"
+              "required":
+                - "name"
+                - "email"
+                - "role"
+              "additionalProperties": false
+      "parameters":
+        -
+          "in": "header"
+          "name": "X-OrbitHR-Request"
+          "required": true
+          "schema":
+            "type": "string"
+            "const": "1"
+  /v1/platform/users/{id}/status:
+    "post":
+      "operationId": "postPlatformUsersIdStatus"
+      "summary": "Enable/disable a global identity"
+      "security":
+        -
+          "bearerAuth": []
+      "description": "Disabling affects all memberships, revokes sessions and consumes pending links. Self-disable and disabling the last active Super Admin are rejected. Enabling an identity without a password returns it to invited status; resend an invitation afterwards."
+      "responses":
+        "200":
+          "description": "Successful operation"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/PlatformWriteResult"
+        "400":
+          "description": "Invalid fields/filters or unavailable foreign resource"
+        "401":
+          "description": "Missing, revoked, idle or expired session"
+        "403":
+          "description": "Not an authorized platform Super Admin"
+        "404":
+          "description": "Target not found"
+        "409":
+          "description": "Duplicate slug/key, stale plan version, invalid invitation state or unsafe access change"
+        "429":
+          "description": "Rate limit exceeded"
+        "503":
+          "description": "Storage temporarily unavailable"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "type": "object"
+              "properties":
+                "status":
+                  "type": "string"
+                  "enum":
+                    - "active"
+                    - "disabled"
+              "required":
+                - "status"
+              "additionalProperties": false
+      "parameters":
+        -
+          "in": "path"
+          "name": "id"
+          "required": true
+          "schema":
+            "type": "string"
+            "format": "uuid"
+        -
+          "in": "header"
+          "name": "X-OrbitHR-Request"
+          "required": true
+          "schema":
+            "type": "string"
+            "const": "1"
+  /v1/platform/plans:
+    "get":
+      "operationId": "getPlatformPlans"
+      "summary": "Read a paginated plan-by-module matrix"
+      "security":
+        -
+          "bearerAuth": []
+      "description": "Paginated plans with the fixed module catalog. Prices are optional catalog metadata, never billing or subscription revenue. Entitlement versions invalidate per-process plan metadata caches across workers on their next read."
+      "responses":
+        "200":
+          "description": "Successful operation"
+          "content":
+            "application/json":
+              "schema":
+                "type": "object"
+                "properties":
+                  "items":
+                    "type": "array"
+                    "items":
+                      "$ref": "#/components/schemas/PlatformPlan"
+                  "total":
+                    "type": "integer"
+                    "minimum": 0
+                  "page":
+                    "type": "integer"
+                    "minimum": 1
+                  "pageSize":
+                    "type": "integer"
+                    "minimum": 1
+                    "maximum": 100
+                  "modules":
+                    "type": "array"
+                    "items":
+                      "type": "object"
+                      "properties":
+                        "id":
+                          "type": "string"
+                          "format": "uuid"
+                        "key":
+                          "type": "string"
+                        "label":
+                          "type": "string"
+                        "mvp":
+                          "type": "boolean"
+                        "createdAt":
+                          "type": "string"
+                          "format": "date-time"
+                        "updatedAt":
+                          "type": "string"
+                          "format": "date-time"
+                      "additionalProperties": false
+                "required":
+                  - "items"
+                  - "total"
+                  - "page"
+                  - "pageSize"
+                "additionalProperties": false
+        "400":
+          "description": "Invalid fields/filters or unavailable foreign resource"
+        "401":
+          "description": "Missing, revoked, idle or expired session"
+        "403":
+          "description": "Not an authorized platform Super Admin"
+        "404":
+          "description": "Target not found"
+        "409":
+          "description": "Duplicate slug/key, stale plan version, invalid invitation state or unsafe access change"
+        "429":
+          "description": "Rate limit exceeded"
+        "503":
+          "description": "Storage temporarily unavailable"
+      "parameters":
+        -
+          "in": "query"
+          "name": "page"
+          "schema":
+            "type": "integer"
+            "minimum": 1
+            "maximum": 100000
+            "default": 1
+        -
+          "in": "query"
+          "name": "pageSize"
+          "schema":
+            "type": "integer"
+            "minimum": 1
+            "maximum": 100
+            "default": 20
+        -
+          "in": "query"
+          "name": "search"
+          "schema":
+            "type": "string"
+            "maxLength": 120
+        -
+          "in": "query"
+          "name": "status"
+          "schema":
+            "type": "string"
+            "enum":
+              - "active"
+              - "inactive"
+    "post":
+      "operationId": "postPlatformPlans"
+      "summary": "Create a plan"
+      "security":
+        -
+          "bearerAuth": []
+      "description": "Requires an active platform-scoped Super Admin session with enrolled TOTP. The database repeats authorization and audits successful operations. Tenant sessions and impersonation are not allowed."
+      "responses":
+        "200":
+          "description": "Successful operation"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/PlatformWriteResult"
+        "400":
+          "description": "Invalid fields/filters or unavailable foreign resource"
+        "401":
+          "description": "Missing, revoked, idle or expired session"
+        "403":
+          "description": "Not an authorized platform Super Admin"
+        "404":
+          "description": "Target not found"
+        "409":
+          "description": "Duplicate slug/key, stale plan version, invalid invitation state or unsafe access change"
+        "429":
+          "description": "Rate limit exceeded"
+        "503":
+          "description": "Storage temporarily unavailable"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "type": "object"
+              "properties":
+                "key":
+                  "type": "string"
+                  "pattern": "^[a-z][a-z0-9_]{1,39}$"
+                "name":
+                  "type": "string"
+                "active":
+                  "type": "boolean"
+                "monthlyPricePaise":
+                  "type":
+                    - "integer"
+                    - "null"
+                  "minimum": 0
+                  "maximum": 9007199254740991
+                "modules":
+                  "type": "array"
+                  "uniqueItems": true
+                  "items":
+                    "type": "string"
+              "required":
+                - "key"
+                - "name"
+                - "active"
+                - "monthlyPricePaise"
+                - "modules"
+              "additionalProperties": false
+      "parameters":
+        -
+          "in": "header"
+          "name": "X-OrbitHR-Request"
+          "required": true
+          "schema":
+            "type": "string"
+            "const": "1"
+  /v1/platform/plans/{id}:
+    "put":
+      "operationId": "putPlatformPlansId"
+      "summary": "Update plan details and entitlements"
+      "security":
+        -
+          "bearerAuth": []
+      "description": "Keys remain immutable. Version must match entitlementVersion from the last read; conflicts return 409. Inactive plans expose no modules in tenant context. Cached plan metadata is not a business-action permission grant."
+      "responses":
+        "200":
+          "description": "Successful operation"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/PlatformWriteResult"
+        "400":
+          "description": "Invalid fields/filters or unavailable foreign resource"
+        "401":
+          "description": "Missing, revoked, idle or expired session"
+        "403":
+          "description": "Not an authorized platform Super Admin"
+        "404":
+          "description": "Target not found"
+        "409":
+          "description": "Duplicate slug/key, stale plan version, invalid invitation state or unsafe access change"
+        "429":
+          "description": "Rate limit exceeded"
+        "503":
+          "description": "Storage temporarily unavailable"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "type": "object"
+              "properties":
+                "name":
+                  "type": "string"
+                "active":
+                  "type": "boolean"
+                "monthlyPricePaise":
+                  "type":
+                    - "integer"
+                    - "null"
+                  "minimum": 0
+                  "maximum": 9007199254740991
+                "modules":
+                  "type": "array"
+                  "uniqueItems": true
+                  "items":
+                    "type": "string"
+                "version":
+                  "type": "integer"
+                  "minimum": 1
+              "required":
+                - "name"
+                - "active"
+                - "monthlyPricePaise"
+                - "modules"
+                - "version"
+              "additionalProperties": false
+      "parameters":
+        -
+          "in": "path"
+          "name": "id"
+          "required": true
+          "schema":
+            "type": "string"
+            "format": "uuid"
+        -
+          "in": "header"
+          "name": "X-OrbitHR-Request"
+          "required": true
+          "schema":
+            "type": "string"
+            "const": "1"
+  /v1/platform/plans/{id}/module:
+    "post":
+      "operationId": "postPlatformPlansIdModule"
+      "summary": "Toggle one module in a plan"
+      "security":
+        -
+          "bearerAuth": []
+      "description": "Requires an active platform-scoped Super Admin session with enrolled TOTP. The database repeats authorization and audits successful operations. Tenant sessions and impersonation are not allowed."
+      "responses":
+        "200":
+          "description": "Successful operation"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/PlatformWriteResult"
+        "400":
+          "description": "Invalid fields/filters or unavailable foreign resource"
+        "401":
+          "description": "Missing, revoked, idle or expired session"
+        "403":
+          "description": "Not an authorized platform Super Admin"
+        "404":
+          "description": "Target not found"
+        "409":
+          "description": "Duplicate slug/key, stale plan version, invalid invitation state or unsafe access change"
+        "429":
+          "description": "Rate limit exceeded"
+        "503":
+          "description": "Storage temporarily unavailable"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "type": "object"
+              "properties":
+                "module":
+                  "type": "string"
+                "enabled":
+                  "type": "boolean"
+                "version":
+                  "type": "integer"
+                  "minimum": 1
+              "required":
+                - "module"
+                - "enabled"
+                - "version"
+              "additionalProperties": false
+      "parameters":
+        -
+          "in": "path"
+          "name": "id"
+          "required": true
+          "schema":
+            "type": "string"
+            "format": "uuid"
+        -
+          "in": "header"
+          "name": "X-OrbitHR-Request"
+          "required": true
+          "schema":
+            "type": "string"
+            "const": "1"
+  /v1/platform/audit:
+    "get":
+      "operationId": "getPlatformAudit"
+      "summary": "Read filtered paginated platform audit history"
+      "security":
+        -
+          "bearerAuth": []
+      "description": "Platform-scope audit only. Includes successful reads and changes; the audit read itself is recorded after its result snapshot. No credentials or raw email tokens appear. Authentication events remain in separate owner-managed auth_events storage."
+      "responses":
+        "200":
+          "description": "Successful operation"
+          "content":
+            "application/json":
+              "schema":
+                "type": "object"
+                "properties":
+                  "items":
+                    "type": "array"
+                    "items":
+                      "$ref": "#/components/schemas/PlatformAuditEvent"
+                  "total":
+                    "type": "integer"
+                    "minimum": 0
+                  "page":
+                    "type": "integer"
+                    "minimum": 1
+                  "pageSize":
+                    "type": "integer"
+                    "minimum": 1
+                    "maximum": 100
+                "required":
+                  - "items"
+                  - "total"
+                  - "page"
+                  - "pageSize"
+                "additionalProperties": false
+        "400":
+          "description": "Invalid fields/filters or unavailable foreign resource"
+        "401":
+          "description": "Missing, revoked, idle or expired session"
+        "403":
+          "description": "Not an authorized platform Super Admin"
+        "404":
+          "description": "Target not found"
+        "409":
+          "description": "Duplicate slug/key, stale plan version, invalid invitation state or unsafe access change"
+        "429":
+          "description": "Rate limit exceeded"
+        "503":
+          "description": "Storage temporarily unavailable"
+      "parameters":
+        -
+          "in": "query"
+          "name": "page"
+          "schema":
+            "type": "integer"
+            "minimum": 1
+            "maximum": 100000
+            "default": 1
+        -
+          "in": "query"
+          "name": "pageSize"
+          "schema":
+            "type": "integer"
+            "minimum": 1
+            "maximum": 100
+            "default": 20
+        -
+          "in": "query"
+          "name": "search"
+          "schema":
+            "type": "string"
+            "maxLength": 120
+        -
+          "in": "query"
+          "name": "action"
+          "schema":
+            "type": "string"
+            "pattern": "^platform\\.[a-z_]+$"
+        -
+          "in": "query"
+          "name": "actorId"
+          "schema":
+            "type": "string"
+            "format": "uuid"
+        -
+          "in": "query"
+          "name": "from"
+          "schema":
+            "type": "string"
+            "format": "date-time"
+        -
+          "in": "query"
+          "name": "to"
+          "schema":
+            "type": "string"
+            "format": "date-time"
+  /v1/platform/settings:
+    "get":
+      "operationId": "getPlatformSettings"
+      "summary": "Read effective platform authentication policy"
+      "security":
+        -
+          "bearerAuth": []
+      "description": "Requires an active platform-scoped Super Admin session with enrolled TOTP. The database repeats authorization and audits successful operations. Tenant sessions and impersonation are not allowed."
+      "responses":
+        "200":
+          "description": "Successful operation"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/PlatformSettings"
+        "400":
+          "description": "Invalid fields/filters or unavailable foreign resource"
+        "401":
+          "description": "Missing, revoked, idle or expired session"
+        "403":
+          "description": "Not an authorized platform Super Admin"
+        "404":
+          "description": "Target not found"
+        "409":
+          "description": "Duplicate slug/key, stale plan version, invalid invitation state or unsafe access change"
+        "429":
+          "description": "Rate limit exceeded"
+        "503":
+          "description": "Storage temporarily unavailable"
+    "put":
+      "operationId": "putPlatformSettings"
+      "summary": "Update and enforce platform authentication policy"
+      "security":
+        -
+          "bearerAuth": []
+      "description": "New passwords enforce the configured minimum; existing passwords are preserved. Idle timeout applies to current/new sessions; background refresh does not count as user activity. Maintenance blocks tenant authentication/access while platform Super Admin and health endpoints stay available."
+      "responses":
+        "200":
+          "description": "Successful operation"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/PlatformSettings"
+        "400":
+          "description": "Invalid fields/filters or unavailable foreign resource"
+        "401":
+          "description": "Missing, revoked, idle or expired session"
+        "403":
+          "description": "Not an authorized platform Super Admin"
+        "404":
+          "description": "Target not found"
+        "409":
+          "description": "Duplicate slug/key, stale plan version, invalid invitation state or unsafe access change"
+        "429":
+          "description": "Rate limit exceeded"
+        "503":
+          "description": "Storage temporarily unavailable"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "$ref": "#/components/schemas/PlatformSettings"
+      "parameters":
+        -
+          "in": "header"
+          "name": "X-OrbitHR-Request"
+          "required": true
+          "schema":
+            "type": "string"
+            "const": "1"
+  /v1/auth/login:
+    "post":
+      "operationId": "postLogin"
+      "summary": "Sign in to the host-selected workspace"
+      "description": "Verifies the global identity and host membership. Successful sign-in sets a host-only HttpOnly SameSite=Strict refresh cookie (Secure/__Host- in production); MFA challenges expire after five minutes. Workspace links require signing in again on the target host."
+      "responses":
+        "200":
+          "description": "Successful response"
+          "content":
+            "application/json":
+              "schema":
+                "oneOf":
+                  -
+                    "$ref": "#/components/schemas/AuthState"
+                  -
+                    "$ref": "#/components/schemas/MfaChallenge"
+                  -
+                    "type": "object"
+                    "properties":
+                      "workspaces":
+                        "type": "array"
+                        "items":
+                          "allOf":
+                            -
+                              "$ref": "#/components/schemas/PanelChoice"
+                            -
+                              "type": "object"
+                              "properties":
+                                "url":
+                                  "type": "string"
+                                  "format": "uri"
+                      "message":
+                        "type": "string"
+                    "required":
+                      - "workspaces"
+                      - "message"
+                    "additionalProperties": false
+        "400":
+          "description": "Invalid fields, expired or consumed email link"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AuthError"
+        "401":
+          "description": "Invalid/expired credentials, session, challenge or temporary identity lockout"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AuthError"
+        "403":
+          "description": "Tenant, panel or request origin is not authorized"
+        "429":
+          "description": "API/authentication rate limit exceeded"
+        "503":
+          "description": "Authentication storage or email delivery unavailable"
+      "parameters":
+        -
+          "in": "header"
+          "name": "X-OrbitHR-Request"
+          "required": true
+          "schema":
+            "type": "string"
+            "const": "1"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "type": "object"
+              "properties":
+                "email":
+                  "type": "string"
+                  "format": "email"
+                  "maxLength": 254
+                "password":
+                  "type": "string"
+                  "minLength": 1
+                  "maxLength": 128
+                "panel":
+                  "type": "string"
+                  "enum":
+                    - "super_admin"
+                    - "admin"
+                    - "hr"
+                    - "employee"
+              "required":
+                - "email"
+                - "password"
+              "additionalProperties": false
+  /v1/auth/refresh:
+    "post":
+      "operationId": "postRefresh"
+      "summary": "Rotate the cookie-backed refresh session"
+      "description": "Requires the host-only refresh cookie, not a bearer token. Rotates its opaque value; old-token reuse revokes the session. New access token lasts 15 minutes; the absolute session expiry remains 30 days after sign-in. Invalid refresh clears the cookie. Never return a raw refresh token in JSON."
+      "responses":
+        "200":
+          "description": "Successful response"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AuthState"
+        "400":
+          "description": "Invalid fields, expired or consumed email link"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AuthError"
+        "401":
+          "description": "Invalid/expired credentials, session, challenge or temporary identity lockout"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AuthError"
+        "403":
+          "description": "Tenant, panel or request origin is not authorized"
+        "429":
+          "description": "API/authentication rate limit exceeded"
+        "503":
+          "description": "Authentication storage or email delivery unavailable"
+      "parameters":
+        -
+          "in": "header"
+          "name": "X-OrbitHR-Request"
+          "required": true
+          "schema":
+            "type": "string"
+            "const": "1"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "type": "object"
+              "properties": {}
+              "additionalProperties": false
+  /v1/auth/mfa/verify:
+    "post":
+      "operationId": "postMfaVerify"
+      "summary": "Verify TOTP and complete sign-in/enrollment"
+      "description": "Same-origin application endpoint. Responses must not be cached. Errors contain an actionable message."
+      "responses":
+        "200":
+          "description": "Successful response"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AuthState"
+        "400":
+          "description": "Invalid fields, expired or consumed email link"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AuthError"
+        "401":
+          "description": "Invalid/expired credentials, session, challenge or temporary identity lockout"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AuthError"
+        "403":
+          "description": "Tenant, panel or request origin is not authorized"
+        "429":
+          "description": "API/authentication rate limit exceeded"
+        "503":
+          "description": "Authentication storage or email delivery unavailable"
+      "parameters":
+        -
+          "in": "header"
+          "name": "X-OrbitHR-Request"
+          "required": true
+          "schema":
+            "type": "string"
+            "const": "1"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "type": "object"
+              "properties":
+                "challengeToken":
+                  "type": "string"
+                  "pattern": "^[A-Za-z0-9_-]{43}$"
+                "code":
+                  "type": "string"
+                  "pattern": "^[0-9]{6}$"
+              "required":
+                - "challengeToken"
+                - "code"
+              "additionalProperties": false
+  /v1/auth/forgot-password:
+    "post":
+      "operationId": "postForgotPassword"
+      "summary": "Request a password recovery email"
+      "description": "Always returns the same eligibility message. Eligible active identities receive a Resend link that expires in 30 minutes. Email tokens are placed in URL fragments."
+      "responses":
+        "200":
+          "description": "Successful response"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AuthMessage"
+        "400":
+          "description": "Invalid fields, expired or consumed email link"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AuthError"
+        "401":
+          "description": "Invalid/expired credentials, session, challenge or temporary identity lockout"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AuthError"
+        "403":
+          "description": "Tenant, panel or request origin is not authorized"
+        "429":
+          "description": "API/authentication rate limit exceeded"
+        "503":
+          "description": "Authentication storage or email delivery unavailable"
+      "parameters":
+        -
+          "in": "header"
+          "name": "X-OrbitHR-Request"
+          "required": true
+          "schema":
+            "type": "string"
+            "const": "1"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "type": "object"
+              "properties":
+                "email":
+                  "type": "string"
+                  "format": "email"
+                  "maxLength": 254
+              "required":
+                - "email"
+              "additionalProperties": false
+  /v1/auth/reset-info:
+    "post":
+      "operationId": "postResetInfo"
+      "summary": "Inspect a single-use reset link"
+      "description": "Same-origin application endpoint. Responses must not be cached. Errors contain an actionable message."
+      "responses":
+        "200":
+          "description": "Successful response"
+          "content":
+            "application/json":
+              "schema":
+                "type": "object"
+                "properties":
+                  "requiresSignIn":
+                    "type": "boolean"
+                  "minimumPasswordLength":
+                    "type": "integer"
+                    "minimum": 12
+                    "maximum": 128
+                  "mfaRequired":
+                    "type": "boolean"
+                  "email":
+                    "type": "string"
+                    "format": "email"
+                    "maxLength": 254
+                  "name":
+                    "type": "string"
+                "required":
+                  - "requiresSignIn"
+                  - "mfaRequired"
+                "additionalProperties": false
+        "400":
+          "description": "Invalid fields, expired or consumed email link"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AuthError"
+        "401":
+          "description": "Invalid/expired credentials, session, challenge or temporary identity lockout"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AuthError"
+        "403":
+          "description": "Tenant, panel or request origin is not authorized"
+        "429":
+          "description": "API/authentication rate limit exceeded"
+        "503":
+          "description": "Authentication storage or email delivery unavailable"
+      "parameters":
+        -
+          "in": "header"
+          "name": "X-OrbitHR-Request"
+          "required": true
+          "schema":
+            "type": "string"
+            "const": "1"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "type": "object"
+              "properties":
+                "token":
+                  "type": "string"
+                  "pattern": "^[A-Za-z0-9_-]{43}$"
+              "required":
+                - "token"
+              "additionalProperties": false
+  /v1/auth/invite-info:
+    "post":
+      "operationId": "postInviteInfo"
+      "summary": "Inspect a single-use invite link"
+      "description": "Same-origin application endpoint. Responses must not be cached. Errors contain an actionable message."
+      "responses":
+        "200":
+          "description": "Successful response"
+          "content":
+            "application/json":
+              "schema":
+                "type": "object"
+                "properties":
+                  "requiresSignIn":
+                    "type": "boolean"
+                  "minimumPasswordLength":
+                    "type": "integer"
+                    "minimum": 12
+                    "maximum": 128
+                  "mfaRequired":
+                    "type": "boolean"
+                  "email":
+                    "type": "string"
+                    "format": "email"
+                    "maxLength": 254
+                  "name":
+                    "type": "string"
+                "required":
+                  - "requiresSignIn"
+                  - "mfaRequired"
+                "additionalProperties": false
+        "400":
+          "description": "Invalid fields, expired or consumed email link"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AuthError"
+        "401":
+          "description": "Invalid/expired credentials, session, challenge or temporary identity lockout"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AuthError"
+        "403":
+          "description": "Tenant, panel or request origin is not authorized"
+        "429":
+          "description": "API/authentication rate limit exceeded"
+        "503":
+          "description": "Authentication storage or email delivery unavailable"
+      "parameters":
+        -
+          "in": "header"
+          "name": "X-OrbitHR-Request"
+          "required": true
+          "schema":
+            "type": "string"
+            "const": "1"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "type": "object"
+              "properties":
+                "token":
+                  "type": "string"
+                  "pattern": "^[A-Za-z0-9_-]{43}$"
+              "required":
+                - "token"
+              "additionalProperties": false
+  /v1/auth/reset-password:
+    "post":
+      "operationId": "postResetPassword"
+      "summary": "Consume recovery token and change password"
+      "description": "Atomically consumes the token, changes the global password and revokes sessions/login challenges. Does not disable TOTP."
+      "responses":
+        "200":
+          "description": "Successful response"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AuthMessage"
+        "400":
+          "description": "Invalid fields, expired or consumed email link"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AuthError"
+        "401":
+          "description": "Invalid/expired credentials, session, challenge or temporary identity lockout"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AuthError"
+        "403":
+          "description": "Tenant, panel or request origin is not authorized"
+        "429":
+          "description": "API/authentication rate limit exceeded"
+        "503":
+          "description": "Authentication storage or email delivery unavailable"
+      "parameters":
+        -
+          "in": "header"
+          "name": "X-OrbitHR-Request"
+          "required": true
+          "schema":
+            "type": "string"
+            "const": "1"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "type": "object"
+              "properties":
+                "token":
+                  "type": "string"
+                  "pattern": "^[A-Za-z0-9_-]{43}$"
+                "password":
+                  "type": "string"
+                  "minLength": 12
+                  "maxLength": 128
+              "required":
+                - "token"
+                - "password"
+              "additionalProperties": false
+  /v1/auth/accept-invite:
+    "post":
+      "operationId": "postAcceptInvite"
+      "summary": "Accept an organization invitation"
+      "description": "New identities supply password; existing identities supply existingPassword and code when MFA is enabled. Accepting another membership never replaces an existing global password. Activates only the invited membership; no session is issued."
+      "responses":
+        "200":
+          "description": "Successful response"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AuthMessage"
+        "400":
+          "description": "Invalid fields, expired or consumed email link"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AuthError"
+        "401":
+          "description": "Invalid/expired credentials, session, challenge or temporary identity lockout"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AuthError"
+        "403":
+          "description": "Tenant, panel or request origin is not authorized"
+        "429":
+          "description": "API/authentication rate limit exceeded"
+        "503":
+          "description": "Authentication storage or email delivery unavailable"
+      "parameters":
+        -
+          "in": "header"
+          "name": "X-OrbitHR-Request"
+          "required": true
+          "schema":
+            "type": "string"
+            "const": "1"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "type": "object"
+              "properties":
+                "token":
+                  "type": "string"
+                  "pattern": "^[A-Za-z0-9_-]{43}$"
+                "password":
+                  "type": "string"
+                  "minLength": 12
+                  "maxLength": 128
+                "existingPassword":
+                  "type": "string"
+                  "minLength": 1
+                  "maxLength": 128
+                "code":
+                  "type": "string"
+                  "pattern": "^[0-9]{6}$"
+              "required":
+                - "token"
+              "additionalProperties": false
+  /v1/auth/me:
+    "get":
+      "operationId": "getMe"
+      "summary": "Get current authorized panel metadata"
+      "description": "Same-origin application endpoint. Responses must not be cached. Errors contain an actionable message."
+      "responses":
+        "200":
+          "description": "Successful response"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AuthMetadata"
+        "400":
+          "description": "Invalid fields, expired or consumed email link"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AuthError"
+        "401":
+          "description": "Invalid/expired credentials, session, challenge or temporary identity lockout"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AuthError"
+        "403":
+          "description": "Tenant, panel or request origin is not authorized"
+        "429":
+          "description": "API/authentication rate limit exceeded"
+        "503":
+          "description": "Authentication storage or email delivery unavailable"
+      "security":
+        -
+          "bearerAuth": []
+  /v1/auth/panels/{panel}:
+    "get":
+      "operationId": "getPanels{Panel}"
+      "summary": "Get current authorized panel metadata"
+      "description": "Same-origin application endpoint. Responses must not be cached. Errors contain an actionable message."
+      "responses":
+        "200":
+          "description": "Successful response"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AuthMetadata"
+        "400":
+          "description": "Invalid fields, expired or consumed email link"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AuthError"
+        "401":
+          "description": "Invalid/expired credentials, session, challenge or temporary identity lockout"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AuthError"
+        "403":
+          "description": "Tenant, panel or request origin is not authorized"
+        "429":
+          "description": "API/authentication rate limit exceeded"
+        "503":
+          "description": "Authentication storage or email delivery unavailable"
+      "security":
+        -
+          "bearerAuth": []
+      "parameters":
+        -
+          "in": "path"
+          "name": "panel"
+          "required": true
+          "schema":
+            "type": "string"
+            "enum":
+              - "super_admin"
+              - "admin"
+              - "hr"
+              - "employee"
+  /v1/auth/sessions:
+    "get":
+      "operationId": "getSessions"
+      "summary": "List active sessions belonging to this identity"
+      "description": "Same-origin application endpoint. Responses must not be cached. Errors contain an actionable message."
+      "responses":
+        "200":
+          "description": "Successful response"
+          "content":
+            "application/json":
+              "schema":
+                "type": "object"
+                "properties":
+                  "sessions":
+                    "type": "array"
+                    "items":
+                      "$ref": "#/components/schemas/ActiveSession"
+                "required":
+                  - "sessions"
+                "additionalProperties": false
+        "400":
+          "description": "Invalid fields, expired or consumed email link"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AuthError"
+        "401":
+          "description": "Invalid/expired credentials, session, challenge or temporary identity lockout"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AuthError"
+        "403":
+          "description": "Tenant, panel or request origin is not authorized"
+        "429":
+          "description": "API/authentication rate limit exceeded"
+        "503":
+          "description": "Authentication storage or email delivery unavailable"
+      "security":
+        -
+          "bearerAuth": []
+  /v1/auth/sessions/revoke:
+    "post":
+      "operationId": "postSessionsRevoke"
+      "summary": "Revoke one session or sign out everywhere"
+      "description": "Same-origin application endpoint. Responses must not be cached. Errors contain an actionable message."
+      "responses":
+        "200":
+          "description": "Successful response"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AuthMessage"
+        "400":
+          "description": "Invalid fields, expired or consumed email link"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AuthError"
+        "401":
+          "description": "Invalid/expired credentials, session, challenge or temporary identity lockout"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AuthError"
+        "403":
+          "description": "Tenant, panel or request origin is not authorized"
+        "429":
+          "description": "API/authentication rate limit exceeded"
+        "503":
+          "description": "Authentication storage or email delivery unavailable"
+      "parameters":
+        -
+          "in": "header"
+          "name": "X-OrbitHR-Request"
+          "required": true
+          "schema":
+            "type": "string"
+            "const": "1"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "oneOf":
+                -
+                  "type": "object"
+                  "properties":
+                    "sessionId":
+                      "type": "string"
+                      "format": "uuid"
+                  "required":
+                    - "sessionId"
+                  "additionalProperties": false
+                -
+                  "type": "object"
+                  "properties":
+                    "all":
+                      "type": "boolean"
+                      "const": true
+                  "required":
+                    - "all"
+                  "additionalProperties": false
+      "security":
+        -
+          "bearerAuth": []
+  /v1/auth/logout:
+    "post":
+      "operationId": "postLogout"
+      "summary": "Revoke current session and clear its cookie"
+      "description": "Same-origin application endpoint. Responses must not be cached. Errors contain an actionable message."
+      "responses":
+        "200":
+          "description": "Successful response"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AuthMessage"
+        "400":
+          "description": "Invalid fields, expired or consumed email link"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AuthError"
+        "401":
+          "description": "Invalid/expired credentials, session, challenge or temporary identity lockout"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AuthError"
+        "403":
+          "description": "Tenant, panel or request origin is not authorized"
+        "429":
+          "description": "API/authentication rate limit exceeded"
+        "503":
+          "description": "Authentication storage or email delivery unavailable"
+      "parameters":
+        -
+          "in": "header"
+          "name": "X-OrbitHR-Request"
+          "required": true
+          "schema":
+            "type": "string"
+            "const": "1"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "type": "object"
+              "properties": {}
+              "additionalProperties": false
+      "security":
+        -
+          "bearerAuth": []
+  /v1/auth/switch-panel:
+    "post":
+      "operationId": "postSwitchPanel"
+      "summary": "Switch to another assigned panel in the same tenant"
+      "description": "Requires a role actually assigned in the session workspace. Rotates refresh cookie. Does not grant cross-tenant access or Super Admin impersonation."
+      "responses":
+        "200":
+          "description": "Successful response"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AuthState"
+        "400":
+          "description": "Invalid fields, expired or consumed email link"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AuthError"
+        "401":
+          "description": "Invalid/expired credentials, session, challenge or temporary identity lockout"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AuthError"
+        "403":
+          "description": "Tenant, panel or request origin is not authorized"
+        "429":
+          "description": "API/authentication rate limit exceeded"
+        "503":
+          "description": "Authentication storage or email delivery unavailable"
+      "parameters":
+        -
+          "in": "header"
+          "name": "X-OrbitHR-Request"
+          "required": true
+          "schema":
+            "type": "string"
+            "const": "1"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "type": "object"
+              "properties":
+                "panel":
+                  "type": "string"
+                  "enum":
+                    - "super_admin"
+                    - "admin"
+                    - "hr"
+                    - "employee"
+              "required":
+                - "panel"
+              "additionalProperties": false
+      "security":
+        -
+          "bearerAuth": []
+  /v1/auth/mfa/setup:
+    "post":
+      "operationId": "postMfaSetup"
+      "summary": "Begin optional Admin authenticator enrollment"
+      "description": "Administrator-only password confirmation. Returns a private setup key/URI and challenge. Completing mfa/verify enables TOTP and replaces existing sessions. Super Admin identities must enroll during first sign-in."
+      "responses":
+        "200":
+          "description": "Successful response"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/MfaChallenge"
+        "400":
+          "description": "Invalid fields, expired or consumed email link"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AuthError"
+        "401":
+          "description": "Invalid/expired credentials, session, challenge or temporary identity lockout"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AuthError"
+        "403":
+          "description": "Tenant, panel or request origin is not authorized"
+        "429":
+          "description": "API/authentication rate limit exceeded"
+        "503":
+          "description": "Authentication storage or email delivery unavailable"
+      "parameters":
+        -
+          "in": "header"
+          "name": "X-OrbitHR-Request"
+          "required": true
+          "schema":
+            "type": "string"
+            "const": "1"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "type": "object"
+              "properties":
+                "password":
+                  "type": "string"
+                  "minLength": 1
+                  "maxLength": 128
+              "required":
+                - "password"
+              "additionalProperties": false
+      "security":
+        -
+          "bearerAuth": []
+  /v1/auth/invitations:
+    "post":
+      "operationId": "postInvitations"
+      "summary": "Create or resend an invitation via Resend"
+      "description": "Admin invites into its own tenant; tenantId is forbidden for Admin and required for Super Admin. Baseline role and active organization must already exist. Repeating an invited membership expires its previous link. A failed send returns 503 after saving the invitation; resubmit to retry. Active/disabled memberships are not modified."
+      "responses":
+        "200":
+          "description": "Successful response"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AuthMessage"
+        "400":
+          "description": "Invalid fields, expired or consumed email link"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AuthError"
+        "401":
+          "description": "Invalid/expired credentials, session, challenge or temporary identity lockout"
+          "content":
+            "application/json":
+              "schema":
+                "$ref": "#/components/schemas/AuthError"
+        "403":
+          "description": "Tenant, panel or request origin is not authorized"
+        "429":
+          "description": "API/authentication rate limit exceeded"
+        "503":
+          "description": "Authentication storage or email delivery unavailable"
+      "parameters":
+        -
+          "in": "header"
+          "name": "X-OrbitHR-Request"
+          "required": true
+          "schema":
+            "type": "string"
+            "const": "1"
+      "requestBody":
+        "required": true
+        "content":
+          "application/json":
+            "schema":
+              "type": "object"
+              "properties":
+                "email":
+                  "type": "string"
+                  "format": "email"
+                  "maxLength": 254
+                "name":
+                  "type": "string"
+                  "minLength": 1
+                  "maxLength": 100
+                "role":
+                  "type": "string"
+                  "enum":
+                    - "admin"
+                    - "hr"
+                    - "employee"
+                "tenantId":
+                  "type": "string"
+                  "format": "uuid"
+              "required":
+                - "email"
+                - "name"
+                - "role"
+              "additionalProperties": false
+      "security":
+        -
+          "bearerAuth": []
   /v1/tenant/context:
     get:
       operationId: getTenantContext
       summary: Get the authenticated actor's verified tenant context
-      description: Requires an expiring tenant-scoped token and an active matching membership. The tenant application host or allowlisted Origin identifies the slug. This endpoint does not issue tokens or grant permissions; authentication issuance is Phase 3.
+      description: Requires an expiring tenant-scoped token and an active matching membership. The tenant application host or allowlisted Origin identifies the slug. This endpoint does not issue tokens or grant business-action permissions. Authentication tokens are issued through /v1/auth.
       security:
         - bearerAuth: []
       parameters:
@@ -104,6 +2098,400 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    PlatformOrganization:
+      "type": "object"
+      "properties":
+        "id":
+          "type": "string"
+          "format": "uuid"
+        "name":
+          "type": "string"
+        "slug":
+          "type": "string"
+        "city":
+          "type": "string"
+        "status":
+          "type": "string"
+          "enum":
+            - "trial"
+            - "active"
+            - "suspended"
+        "planId":
+          "type": "string"
+          "format": "uuid"
+        "planName":
+          "type": "string"
+        "employees":
+          "type": "integer"
+          "minimum": 0
+        "adminEmail":
+          "type":
+            - "string"
+            - "null"
+        "trialEndsAt":
+          "type":
+            - "string"
+            - "null"
+          "format": "date-time"
+        "timezone":
+          "type": "string"
+        "createdAt":
+          "type": "string"
+          "format": "date-time"
+      "required":
+        - "id"
+        - "name"
+        - "slug"
+        - "city"
+        - "status"
+        - "planId"
+        - "planName"
+        - "employees"
+        - "timezone"
+      "additionalProperties": false
+    PlatformUser:
+      "type": "object"
+      "properties":
+        "id":
+          "type": "string"
+          "format": "uuid"
+        "name":
+          "type": "string"
+        "email":
+          "type": "string"
+          "format": "email"
+        "status":
+          "type": "string"
+          "enum":
+            - "invited"
+            - "active"
+            - "disabled"
+        "createdAt":
+          "type": "string"
+          "format": "date-time"
+        "lastActive":
+          "type":
+            - "string"
+            - "null"
+          "format": "date-time"
+        "superAdmin":
+          "type": "boolean"
+        "invitationPending":
+          "type": "boolean"
+        "memberships":
+          "type": "array"
+          "items":
+            "type": "object"
+            "properties":
+              "tenantId":
+                "type": "string"
+                "format": "uuid"
+              "organization":
+                "type": "string"
+              "role":
+                "type": "string"
+                "enum":
+                  - "super_admin"
+                  - "admin"
+                  - "hr"
+                  - "employee"
+              "status":
+                "type": "string"
+            "additionalProperties": false
+        "invitations":
+          "type": "array"
+          "items":
+            "type": "object"
+            "properties":
+              "tenantId":
+                "type":
+                  - "string"
+                  - "null"
+                "format": "uuid"
+              "role":
+                "type": "string"
+                "enum":
+                  - "super_admin"
+                  - "admin"
+                  - "hr"
+                  - "employee"
+              "expiresAt":
+                "type": "string"
+                "format": "date-time"
+            "additionalProperties": false
+      "additionalProperties": false
+    PlatformPlan:
+      "type": "object"
+      "properties":
+        "id":
+          "type": "string"
+          "format": "uuid"
+        "key":
+          "type": "string"
+        "name":
+          "type": "string"
+        "active":
+          "type": "boolean"
+        "monthlyPricePaise":
+          "type":
+            - "integer"
+            - "null"
+          "minimum": 0
+        "entitlementVersion":
+          "type": "integer"
+          "minimum": 1
+        "modules":
+          "type": "array"
+          "items":
+            "type": "string"
+        "organizations":
+          "type": "integer"
+          "minimum": 0
+        "createdAt":
+          "type": "string"
+          "format": "date-time"
+        "updatedAt":
+          "type": "string"
+          "format": "date-time"
+      "additionalProperties": false
+    PlatformSettings:
+      "type": "object"
+      "properties":
+        "minimumPasswordLength":
+          "type": "integer"
+          "minimum": 12
+          "maximum": 128
+        "sessionTimeoutMinutes":
+          "type": "integer"
+          "minimum": 5
+          "maximum": 480
+        "maintenanceMode":
+          "type": "boolean"
+      "required":
+        - "minimumPasswordLength"
+        - "sessionTimeoutMinutes"
+        - "maintenanceMode"
+      "additionalProperties": false
+    PlatformAuditEvent:
+      "type": "object"
+      "properties":
+        "id":
+          "type": "string"
+          "format": "uuid"
+        "action":
+          "type": "string"
+        "targetType":
+          "type": "string"
+        "targetId":
+          "type":
+            - "string"
+            - "null"
+          "format": "uuid"
+        "metadata":
+          "type": "object"
+        "createdAt":
+          "type": "string"
+          "format": "date-time"
+        "actorName":
+          "type": "string"
+        "actorEmail":
+          "type": "string"
+      "additionalProperties": false
+    PlatformWriteResult:
+      "type": "object"
+      "description": "Committed result. Email delivery may fail after commit: emailDelivery=failed and message instructs resending; never retry creation using a fresh request ID."
+      "properties":
+        "id":
+          "type": "string"
+          "format": "uuid"
+        "slug":
+          "type": "string"
+        "status":
+          "type": "string"
+        "replayed":
+          "type": "boolean"
+        "message":
+          "type": "string"
+        "emailDelivery":
+          "type": "string"
+          "enum":
+            - "sent"
+            - "failed"
+    AuthUser:
+      "type": "object"
+      "properties":
+        "id":
+          "type": "string"
+          "format": "uuid"
+        "email":
+          "type": "string"
+          "format": "email"
+          "maxLength": 254
+        "name":
+          "type": "string"
+        "mfaEnabled":
+          "type": "boolean"
+      "required":
+        - "id"
+        - "email"
+        - "name"
+        - "mfaEnabled"
+      "additionalProperties": false
+    PanelChoice:
+      "type": "object"
+      "properties":
+        "panel":
+          "type": "string"
+          "enum":
+            - "super_admin"
+            - "admin"
+            - "hr"
+            - "employee"
+        "tenantId":
+          "type":
+            - "string"
+            - "null"
+          "format": "uuid"
+        "slug":
+          "type":
+            - "string"
+            - "null"
+        "name":
+          "type": "string"
+      "required":
+        - "panel"
+        - "tenantId"
+        - "slug"
+        - "name"
+    AuthMetadata:
+      "type": "object"
+      "properties":
+        "user":
+          "$ref": "#/components/schemas/AuthUser"
+        "panels":
+          "type": "array"
+          "items":
+            "$ref": "#/components/schemas/PanelChoice"
+        "panel":
+          "type": "string"
+          "enum":
+            - "super_admin"
+            - "admin"
+            - "hr"
+            - "employee"
+        "tenantId":
+          "type":
+            - "string"
+            - "null"
+          "format": "uuid"
+        "sessionId":
+          "type": "string"
+          "format": "uuid"
+      "required":
+        - "user"
+        - "panels"
+        - "panel"
+        - "tenantId"
+        - "sessionId"
+    AuthState:
+      "allOf":
+        -
+          "$ref": "#/components/schemas/AuthMetadata"
+        -
+          "type": "object"
+          "properties":
+            "accessToken":
+              "type": "string"
+            "expiresIn":
+              "type": "integer"
+              "const": 900
+          "required":
+            - "accessToken"
+            - "expiresIn"
+    MfaChallenge:
+      "type": "object"
+      "properties":
+        "challengeToken":
+          "type": "string"
+          "pattern": "^[A-Za-z0-9_-]{43}$"
+        "mfaRequired":
+          "type": "boolean"
+          "const": true
+        "enrollmentRequired":
+          "type": "boolean"
+        "secret":
+          "type": "string"
+        "otpauthUri":
+          "type": "string"
+          "format": "uri"
+      "required":
+        - "challengeToken"
+        - "mfaRequired"
+        - "enrollmentRequired"
+      "additionalProperties": false
+    ActiveSession:
+      "type": "object"
+      "properties":
+        "id":
+          "type": "string"
+          "format": "uuid"
+        "panel":
+          "type": "string"
+          "enum":
+            - "super_admin"
+            - "admin"
+            - "hr"
+            - "employee"
+        "tenantId":
+          "type":
+            - "string"
+            - "null"
+          "format": "uuid"
+        "createdAt":
+          "type": "string"
+          "format": "date-time"
+        "lastUsedAt":
+          "type": "string"
+          "format": "date-time"
+        "expiresAt":
+          "type": "string"
+          "format": "date-time"
+        "userAgent":
+          "type": "string"
+        "ip":
+          "type": "string"
+      "required":
+        - "id"
+        - "panel"
+        - "tenantId"
+        - "createdAt"
+        - "lastUsedAt"
+        - "expiresAt"
+        - "userAgent"
+        - "ip"
+      "additionalProperties": false
+    AuthMessage:
+      "type": "object"
+      "properties":
+        "message":
+          "type": "string"
+      "required":
+        - "message"
+      "additionalProperties": false
+    AuthError:
+      "type": "object"
+      "properties":
+        "success":
+          "type": "boolean"
+          "const": false
+        "statusCode":
+          "type": "integer"
+        "message":
+          "type": "string"
+      "required":
+        - "success"
+        - "statusCode"
+        - "message"
     Catalog:
       type: object
       required: [contractVersion, product, modules, panels]

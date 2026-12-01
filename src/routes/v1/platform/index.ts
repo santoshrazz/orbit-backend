@@ -1,0 +1,22 @@
+import { Router } from "express";
+import { authenticate,requirePanel,dispatcher,authLimiter } from "../../../middleware";
+import { authHttpGuard } from "../../../middleware/auth-http";
+import * as controller from "../../../controllers/v1/platform";
+
+export const platformRoute=Router();
+platformRoute.use(authHttpGuard,authenticate,requirePanel("super_admin"));
+platformRoute.get("/overview",(req,res,next)=>dispatcher(req,res,next,controller.getOverview));
+platformRoute.get("/organizations",(req,res,next)=>dispatcher(req,res,next,controller.getOrganizations));
+platformRoute.post("/organizations",authLimiter,(req,res,next)=>dispatcher(req,res,next,controller.createOrganization));
+platformRoute.put("/organizations/:id",(req,res,next)=>dispatcher(req,res,next,controller.updateOrganization));
+platformRoute.post("/organizations/:id/status",(req,res,next)=>dispatcher(req,res,next,controller.setOrganizationStatus));
+platformRoute.get("/users",(req,res,next)=>dispatcher(req,res,next,controller.getUsers));
+platformRoute.post("/users/invitations",authLimiter,(req,res,next)=>dispatcher(req,res,next,controller.invitePlatformUser));
+platformRoute.post("/users/:id/status",(req,res,next)=>dispatcher(req,res,next,controller.setUserStatus));
+platformRoute.get("/plans",(req,res,next)=>dispatcher(req,res,next,controller.getPlans));
+platformRoute.post("/plans",(req,res,next)=>dispatcher(req,res,next,controller.createPlan));
+platformRoute.put("/plans/:id",(req,res,next)=>dispatcher(req,res,next,controller.updatePlan));
+platformRoute.post("/plans/:id/module",(req,res,next)=>dispatcher(req,res,next,controller.setPlanModule));
+platformRoute.get("/audit",(req,res,next)=>dispatcher(req,res,next,controller.getAudit));
+platformRoute.get("/settings",(req,res,next)=>dispatcher(req,res,next,controller.getSettings));
+platformRoute.put("/settings",(req,res,next)=>dispatcher(req,res,next,controller.saveSettings));

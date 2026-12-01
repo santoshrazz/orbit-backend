@@ -31,13 +31,13 @@ export const globalErrorHandler = (err: any, req: Request, res: Response, _next:
 	// the stack in development.
 	logger[statusCode >= 500 ? "error" : "warn"](
 		{ err, requestId: (req as Request & { id?: string }).id },
-		`${req.method} ${req.originalUrl} failed: ${err.message}`,
+		`${req.method} ${req.path} failed: ${err.message}`,
 	);
 
 	// 5xx messages can carry internals (SQL, hostnames, upstream errors), so
-	// they're replaced with a generic one outside development. 4xx are intended
-	// for the client and pass through.
-	if (statusCode >= 500 && !isDevelopment) {
+	// unexpected failures are replaced outside development. AppError carries
+	// deliberate client-safe messages, including temporary maintenance.
+	if (statusCode >= 500 && !isDevelopment && !(err instanceof AppError)) {
 		message = "Internal Server Error";
 	}
 

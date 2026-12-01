@@ -7,7 +7,9 @@ export const ensureEnvFile = (directory, backend = false) => {
   const destination = path.join(directory, '.env');
   if (fs.existsSync(destination)) return false;
   let content = fs.readFileSync(path.join(directory, '.env.example'), 'utf8');
-  if (backend) content = content.replace(/^JWT_SECRET=.*$/m, `JWT_SECRET=${randomBytes(32).toString('hex')}`);
+  if (backend) content = content
+    .replace(/^JWT_SECRET=.*$/m, `JWT_SECRET=${randomBytes(32).toString('hex')}`)
+    .replace(/^AUTH_ENCRYPTION_KEY=.*$/m, `AUTH_ENCRYPTION_KEY=${randomBytes(32).toString('hex')}`);
   try {
     fs.writeFileSync(destination, content, { flag: 'wx', mode: 0o600 });
     return true;

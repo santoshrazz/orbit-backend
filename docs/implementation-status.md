@@ -38,9 +38,40 @@ Implementation delivered 1 December 2026. See [database-and-tenancy.md](database
 - Added idempotent base seeds, opt-in prototype-inspired sample data, schema-isolation guard tooling and CI configuration, plus backup/recovery instructions. Seeds create no usable login or email.
 - Marked Phase 2 implementation Done in the guide and project board. No tests were added and no migrations, provisioning, seeds, schema checks, builds, CI, servers, backups or verification were executed by the agent. Actual isolation and recovery acceptance remain user-owned.
 
+## Phase 3: authentication and sessions — DONE (implementation)
+
+Implemented 1 December 2026. See [authentication-and-sessions.md](authentication-and-sessions.md).
+
+- Added migration `0004-authentication`, owner-only FORCE-RLS authentication tables, fixed-operation runtime database functions, Argon2id passwords, access JWTs and hashed rotating refresh sessions with replay revocation.
+- Added identity lockout, TOTP enrollment/sign-in, mandatory Super Admin MFA, optional Admin MFA, current-role/session/tenant enforcement and append-only authentication audit events.
+- Added Resend invitations/resends and password recovery. Existing identities prove their current credentials before joining another tenant; invitations never overwrite an existing global password. Password changes revoke sessions.
+- Added hidden-password operator provisioning for the initial platform owner and first users of existing tenants; no default passwords or live accounts were created.
+- Added frontend React auth context with in-memory tokens, silent refresh, protected panel entries, recovery/invitation/MFA screens and account-security controls. Pages remain thin and all feature logic stays in containers.
+- Updated configuration, logging, route documentation and setup handoff. No tests were added and no verification, migrations, seeds, services, browser checks, emails, commits, pushes or deployment were run for this delivery. Database acceptance and staging deployment remain owner actions.
+
+## Phase 4: frontend foundation — DONE (implementation)
+
+Implemented 1 December 2026. Frontend-owned handoff: `docs/frontend-foundation.md`.
+
+- Added shared controlled UI primitives, prototype-derived tokens/responsive layout, four role-based shells and shared account security. Dialog/tab/toast state and behavior remain in containers.
+- Added protected development component samples in every panel, render-error boundary, code-split 401/403/404 routes, announced loading states and account/module-aware overview content without invented business totals.
+- Documented existing auth/session and tenant-context API contracts in OpenAPI and JSDoc; shared Axios remains the transport. No new backend endpoints or migrations were required.
+- Documented intentional design differences and preserved the assigned-role switching requirement. No impersonation or auth bypass was introduced.
+- No tests were added or verification performed. Rendered accessibility, viewport comparison, screenshots and staging deployment remain user-owned.
+
+## Phase 5: Super Admin — DONE (implementation)
+
+Implemented 1 December 2026. See [super-admin.md](super-admin.md).
+
+- Added migrations `0005-platform-administration` and `0006-platform-auth-policy`, a session/MFA-guarded platform operation boundary, atomic tenant/default-role/structure/first-invitation provisioning and idempotent request handling.
+- Delivered organization lifecycle/profile APIs, human identity invitations/access controls, version-checked plan/module matrix and metadata cache, audited paginated platform operations and real overview aggregates.
+- Enforced system password minimum, session inactivity timeout and maintenance settings. Platform invitation acceptance grants the Super Admin role only after identity proof, with mandatory MFA before sign-in; suspension/disabling revoke sessions.
+- Added six reference-based frontend screens with shared shells/components, container-owned logic, server pagination/search/filters, confirmations and recoverable post-commit email delivery failures.
+- Updated OpenAPI, JSDoc, route documentation and setup/security handoff. No tests, verification, services, database commands, live provider sends, commits, pushes or deployment were performed.
+
 ## Current next work
 
-Begin **Phase 3 authentication and sessions** on the new UUID identity/membership model: credential hashing and lookup, login, token issuance, refresh/revocation, invitations/Resend, password recovery and baseline server-enforced panel access. Preserve route/controller/service boundaries and user-owned verification.
+Begin **Phase 6 granular RBAC and module permissions**. Phase 5 provides platform administration and baseline role enforcement; editable permission matrices and business-action authorization remain upcoming. The owner applies the new migrations and verifies the complete organization/first-Admin workflow before relying on the implementation.
 
 ## Milestone 1: stack alignment and foundation
 
@@ -71,6 +102,6 @@ Phase 2 now provides these implementation foundations, with user verification pe
 1. Separate migration-owner/runtime roles and connections; runtime startup migrations removed.
 2. New tenants/plans/entitlements/UUID identities in `orbithr`; starter `public.users` preserved.
 3. Transaction-local tenant context and PostgreSQL RLS implemented; verification remains user-owned.
-4. Authentication/session issuance and product panel UI remain future work.
+4. Authentication/session issuance and protected panel entries were subsequently implemented in Phase 3; full business panels remain future work.
 
-Not implemented: login/refresh issuance, granular business-action RBAC, employee management workflows, payroll or protected panel screens. Employee schema/sample seeds and the tenant-isolation infrastructure are delivered; production behavior is not verified. Local service startup and acceptance remain user-owned.
+Not implemented: granular business-action RBAC, employee management workflows, payroll or full product dashboards. Employee schema/sample seeds and the tenant-isolation infrastructure are delivered; production behavior is not verified. Local service startup and acceptance remain user-owned.

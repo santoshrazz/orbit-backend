@@ -9,9 +9,9 @@ File-based milestone board · 1 December 2026. This is the project board for the
 | 0 | Product definition | **Done** | Scope, module keys, panels, tenancy decision and MVP stories documented; external actions deferred below |
 | 1 | Independent repository setup | **Done — implementation** | Independent setup/startup, Resend service/configuration, script lint configuration and documentation delivered; user verification pending |
 | 2 | Database and tenant isolation | **Done — implementation** | Separate roles/connections, core schema/migrations, FORCE RLS, tenant context, seeds and recovery handoff delivered; user verification pending |
-| 3 | Authentication and sessions | Planned | Baseline roles/memberships, login, refresh, invitations, recovery and authorized panel routing |
-| 4 | Frontend foundation | Planned | Reference-based components, shells and accessible states; feature logic in containers |
-| 5 | Super Admin | Planned | Organization provisioning, user administration, plans/modules and platform audit/settings |
+| 3 | Authentication and sessions | **Done — implementation** | Credentials, login/rotating sessions, MFA, Resend invitations/recovery, session controls and protected panel entries delivered; user acceptance and staging deployment pending |
+| 4 | Frontend foundation | **Done — implementation** | Shared UI primitives, responsive shells, controlled interactions, status/error/loading routes and API contracts; visual/accessibility acceptance pending |
+| 5 | Super Admin | **Done — implementation** | Atomic organization provisioning/lifecycle, user invitations/access, plan matrix/cache, audit, overview and enforced settings; user acceptance/migrations pending |
 | 6 | Granular RBAC | Planned | Custom role matrix and permission administration; baseline enforcement precedes protected features |
 | 7 | Organization Admin | Planned | Company structure, users, module enablement and settings |
 | 8 | HR core | Planned | Employees, attendance and leave; advanced onboarding remains later scope |

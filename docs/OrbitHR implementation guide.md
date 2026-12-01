@@ -149,64 +149,78 @@ Compare each implemented screen with the corresponding HTML panel at the same vi
 
 ## Phase 3 · Authentication and sessions (2 weeks)
 
+**Status: Done — implementation handoff; user acceptance and staging deployment pending.**
+
 **Goal:** secure sign-in for platform users and tenant users.
 
-- [ ] Build authentication on the Phase 2 global UUID identity table (normalized email unique per identity), tenant memberships and separate platform roles; credentials are not duplicated per tenant
-- [ ] Hash passwords with argon2 and enforce the password policy
-- [ ] Build login with a 15-minute access token and a rotating refresh token stored hashed
-- [ ] Resolve the tenant from the subdomain and check it matches the token
-- [ ] Build the invitation flow: expiring invite tokens and a set-password page
-- [ ] Build forgot and reset password by email
-- [ ] Require TOTP two-factor sign-in for Super Admins and offer it to Admins
-- [ ] Add rate limiting and temporary lockout after repeated failures
-- [ ] Add a session list with revoke and “sign out everywhere”
-- [ ] Extend Express `authenticate` middleware and add tenant-context and panel-scope middleware before dispatcher/controller execution
-- [ ] Write audit events for sign-ins, failures and password changes
-- [ ] Frontend: login, reset, invite-accept and two-factor screens, a React auth context with in-memory access tokens, silent refresh and protected routes per panel
-- [ ] Deploy a first “walking skeleton” (login and health check) to a staging environment so deployment problems surface early
+- [x] Build authentication on the Phase 2 global UUID identity table (normalized email unique per identity), tenant memberships and separate platform roles; credentials are not duplicated per tenant
+- [x] Hash passwords with argon2 and enforce the password policy
+- [x] Build login with a 15-minute access token and a rotating refresh token stored hashed
+- [x] Resolve the tenant from the subdomain and check it matches the token
+- [x] Build the invitation flow: expiring invite tokens and a set-password page
+- [x] Build forgot and reset password by email
+- [x] Require TOTP two-factor sign-in for Super Admins and offer it to Admins
+- [x] Add rate limiting and temporary lockout after repeated failures
+- [x] Add a session list with revoke and “sign out everywhere”
+- [x] Extend Express `authenticate` middleware and add tenant-context and panel-scope middleware before dispatcher/controller execution
+- [x] Write audit events for sign-ins, failures and password changes
+- [x] Frontend: login, reset, invite-accept and two-factor screens, a React auth context with in-memory access tokens, silent refresh and protected routes per panel
+- [ ] **Owner deployment pending:** Deploy a first “walking skeleton” (login and health check) to a staging environment so deployment problems surface early
 
-**Done when:** a Super Admin, an Admin and an Employee can each sign in and are sent to the correct panel.
+**Delivered:** Argon2id credentials, 15-minute access JWTs, hashed rotating 30-day refresh sessions with replay revocation, five-attempt/15-minute lockout, Resend invitations/recovery, mandatory Super Admin TOTP, optional Admin TOTP, session controls, server-enforced panel entries and React authentication screens/context. See [authentication and sessions](authentication-and-sessions.md) for setup, initial account provisioning and API details.
+
+**User-owned acceptance:** a Super Admin, an Admin and an Employee sign in and reach their assigned panels; tenant/panel boundaries, recovery, MFA and session behavior are verified by the user. The agent added no tests and ran no verification, migrations, servers or email sends. The staging walking skeleton requires a deployment target and remains pending; the authenticated entry screens do not claim full business dashboards.
 
 ## Phase 4 · Frontend foundation (2 weeks)
 
+**Status: Done — implementation handoff; user visual/accessibility acceptance pending.**
+
 **Goal:** rebuild `react-template/template/OrbitHRMS.html` as reusable, accessible React/Tailwind components, following section 3b.
 
-- [ ] Move the prototype’s light color palette, typography, spacing and surfaces into Tailwind `@theme` tokens in `src/index.css`
-- [ ] Build base components: button, input, select, checkbox, table, status pill, KPI card, panel card, dialog, tabs, toast, empty state, skeleton
-- [ ] Build the layout shell: top bar, sidebar with navigation landmark, page header
-- [ ] Make the panel derive from the user’s role (keep a “view as” switch for Super Admins and development only)
-- [ ] Add code-split routes per panel
-- [ ] Document API contracts in OpenAPI and add feature helpers using the existing Axios client. Keep the frontend JavaScript/JSX; use JSDoc for contracts and evaluate query caching when the first data-heavy feature needs it
-- [ ] Build accessible controlled React forms with client-side feedback and authoritative Joi validation on the backend. Add a form library only when complexity warrants it
-- [ ] Add error boundary, loading states and 401, 403 and 404 pages
-- [ ] Run an accessibility pass: labels, focus rings, keyboard navigation, aria-current
-- [ ] Compare implemented shells and components against the HTML reference at matching desktop/mobile viewports; capture screenshots and document intentional differences
-- [ ] Keep existing Node regression tests and Playwright CLI smoke checks. Add React component testing tools when building interactive components; add real end-to-end tests for authenticated workflows
+- [x] Move the prototype’s light color palette, typography, spacing and surfaces into Tailwind `@theme` tokens in `src/index.css`
+- [x] Build base components: button, input, select, checkbox, table, status pill, KPI card, panel card, dialog, tabs, toast, empty state, skeleton
+- [x] Build the layout shell: top bar, sidebar with navigation landmark, page header
+- [x] Derive the panel from the authenticated role and offer only server-assigned panel switching; do not introduce impersonation or a development authorization bypass
+- [x] Add code-split routes per panel
+- [x] Document API contracts in OpenAPI and add feature helpers using the existing Axios client. Keep the frontend JavaScript/JSX; use JSDoc for contracts and evaluate query caching when the first data-heavy feature needs it
+- [x] Build accessible controlled React forms with client-side feedback and authoritative Joi validation on the backend. Add a form library only when complexity warrants it
+- [x] Add error boundary, loading states and 401, 403 and 404 pages
+- [x] Implement labels/error associations, focus rings, skip link/navigation landmarks, keyboard tabs, native modal focus confinement/return focus and aria-current; runtime accessibility acceptance remains user-owned
+- [x] Document prototype-derived measurements and intentional differences in frontend `docs/frontend-foundation.md`
+- [ ] **User-owned acceptance pending:** compare rendered desktop/mobile viewports, capture screenshots and verify visual/accessibility behavior
+- [x] Preserve existing regression/smoke tooling. Per the user’s implementation-only policy, add no test cases or testing dependencies and run no checks
 
-**Done when:** a sample page renders in every shell, matches the corresponding HTML design at desktop/mobile widths, and passes basic accessibility checks.
+**Delivered:** reusable UI primitives, dialog/tab/toast state in containers, responsive shared shells, controlled forms, role-protected development examples, code-split status/error/loading states, tenant transport/JSDoc contracts and OpenAPI authentication contracts. Existing auth/security flows use the shared foundation. No new backend business endpoints or migrations are required.
+
+**User-owned acceptance:** sign in under each assigned panel, open its development `/foundation` page, compare corresponding reference layouts at matching desktop/mobile widths and assess accessibility. These outcomes have not been verified or screenshotted by the agent. No tests, builds, lint, servers, browser checks or other verification were run. Implementation is Done; rendered acceptance and staging deployment remain pending. Next implementation milestone: Phase 5 Super Admin.
 
 ## Phase 5 · Super Admin module (3 weeks)
+
+**Status: Done — implementation handoff; user acceptance and database application pending.**
 
 **Goal:** operate the platform from the Super Admin panel.
 
 **Backend**
 
-- [ ] Organizations API: create, list, update, suspend and activate (statuses: trial, active, suspended)
-- [ ] Tenant provisioning in one transaction: tenant record, default roles, default departments and locations, first Admin invitation
-- [ ] Block sign-in for users of a suspended tenant
-- [ ] Platform users API: invite, enable, disable
-- [ ] Plans and modules API for the plan-by-module matrix, with cached entitlements
-- [ ] Write an audit entry for every Super Admin action; add a filtered, paginated audit read API
-- [ ] System settings API: password policy, session timeout, maintenance mode
-- [ ] Overview endpoint: organizations, employees managed, platform users
+- [x] Organizations API: create, list, update, suspend and activate (statuses: trial, active, suspended)
+- [x] Tenant provisioning in one transaction: tenant record, default roles, default departments and locations, first Admin invitation
+- [x] Block sign-in for users of a suspended tenant
+- [x] Platform users API: invite, enable, disable
+- [x] Plans and modules API for the plan-by-module matrix, with cached entitlements
+- [x] Write an audit entry for every Super Admin action; add a filtered, paginated audit read API
+- [x] System settings API: password policy, session timeout, maintenance mode
+- [x] Overview endpoint: organizations, employees managed, platform users
 
 **Frontend**
 
-- [ ] Platform overview, Organizations, Platform users, Plans and modules, Audit log and System settings pages
-- [ ] Server-side pagination, search and filters on every table
-- [ ] End-to-end test: create an organization and sign in as its first Admin
+- [x] Platform overview, Organizations, Platform users, Plans and modules, Audit log and System settings pages
+- [x] Server-side pagination, search and filters on every table
+- [x] Deliver the create-organization → first-Admin invitation → tenant sign-in implementation; per user policy add no tests and run no verification
+- [ ] **User-owned acceptance pending:** apply migrations, verify the first-Admin flow, lifecycle/access changes, entitlements, settings, audit and rendered UI
 
-**Done when:** a new organization can be created, suspended and restored entirely from the UI.
+**Delivered:** real platform overview, transactional provisioning, organization lifecycle, platform/tenant invitations and global account controls, versioned plan entitlements, audited operations and enforced password/session/maintenance settings. All six Super Admin screens use shared components and container-owned logic. See [Super Admin handoff](super-admin.md) for migrations, delivery-failure handling, security boundaries and API details.
+
+**User-owned acceptance:** create, suspend and restore an organization entirely through the UI and verify first-Admin sign-in. No migrations, tests, builds, lint, browser checks, services, provider sends or other verification were run by the agent. Implementation is Done; acceptance, staging and live provider delivery remain pending. Next: Phase 6 granular RBAC.
 
 ## Phase 6 · RBAC and module permissions (2 weeks)
 
